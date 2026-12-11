@@ -1,0 +1,19 @@
+services:
+  quizgo:
+    # 用本目录的 Dockerfile + quizgo 二进制构建，不依赖任何远程仓库。
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: quizgo:local
+    container_name: quizgo
+    restart: unless-stopped
+    ports:
+      # 宿主端口可用 HOST_PORT 环境变量覆盖，容器内固定 8080。
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      TZ: Asia/Shanghai
+      PORT: "8080"
+      DB_PATH: /app/data/exam.db
+    volumes:
+      # 相对本文件所在目录（docker/）；也可改成绝对路径，例如 /volume1/docker/quizgo/data
+      - ./data:/app/data

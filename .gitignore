@@ -1,0 +1,31 @@
+# Binaries
+/exam-system.exe
+/exam-system.exe~
+/exam-system
+/exam-system-linux-amd64
+/build/
+
+# Go
+vendor/
+*.test
+*.out
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
+!docker/seed/exam.db
+data/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# WorkBuddy 本地记录
+.workbuddy/
