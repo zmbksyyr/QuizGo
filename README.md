@@ -17,11 +17,11 @@ Gin · GORM · SQLite（WAL 模式，纯 Go 驱动无需 CGO）· Excelize · Vu
 
 ## 直接运行
 
-下载对应平台的二进制，直接执行：
+从 [Releases](https://github.com/zmbksyyr/QuizGo/releases/latest) 下载对应平台的二进制，直接执行（代码有变动会由 CI 自动重新打包，仓库里始终只保留最新的一个 Release）：
 
 ```bash
-./exam-system.exe          # Windows
-./exam-system-linux-amd64  # Linux
+./quizgo-windows-amd64.exe   # Windows x86-64
+./quizgo-linux-amd64         # Linux x86-64
 ```
 
 浏览器打开 `http://localhost:8080`。数据库默认生成在可执行文件同目录 `data/exam.db`，首次启动自动建表。题库可通过 Excel 模板导入。
@@ -34,20 +34,29 @@ Gin · GORM · SQLite（WAL 模式，纯 Go 驱动无需 CGO）· Excelize · Vu
 | `DB_PATH` | 数据库路径 | `./data/exam.db` |
 | `MAX_UPLOAD_MB` | Excel 上传上限（MB） | `10` |
 
+## 自动化构建（CI）
+
+`.github/workflows/release.yml`：push 到 `master` 或手动触发时，在 Ubuntu 上交叉编译 `linux/amd64` 与 `windows/amd64` 两个产物，校验后**覆盖**推送到固定 Release（标签 `latest`）。同名资产每次被替换，其他历史 Release 会被自动删除，所以仓库里始终只有一个发布、且总是最新代码构建的。
+
+- 二进制下载地址（固定不变）：`https://github.com/zmbksyyr/QuizGo/releases/latest/download/quizgo-linux-amd64`
+- Windows：`.../releases/latest/download/quizgo-windows-amd64.exe`
+- 仓库里不保存任何编译产物（`docker/` 只剩脚本），需要产物就去 Release 取。
+
 ## Docker 部署（NAS 推荐）
 
-`docker/` 目录自包含：预编译的 `quizgo` 二进制、`Dockerfile`、compose 文件和初始数据文件。构建时**直接把二进制打进镜像**，无需编译环境、无需拉取任何远程镜像。
+`docker/` 目录只放部署脚本（`Dockerfile`、compose、启动脚本），**不含二进制**：镜像构建时从上面那个固定 Release 地址拉取 `quizgo-linux-amd64` 打进镜像，所以本地不需要编译环境，也不需要前端构建环境。
 
 ```bash
 cd docker
 docker compose up -d --build
 ```
 
-然后访问 `http://NAS的IP:8080`。数据库在 `docker/data/exam.db`，升级或重建容器都不会丢；首次启动会把初始数据文件复制过去。
+然后访问 `http://NAS的IP:8080`。数据库在 `docker/data/exam.db`，升级或重建容器都不会丢；首次启动程序自己建表并写入初始题库。
 
-- 架构：默认 `amd64`，ARM 设备（如 arm64 NAS）会自动选用 `quizgo-arm64`。
+- 架构：仅 `amd64`（CI 只产出 x86-64 的 Linux / Windows 版本）。
 - 端口冲突：`HOST_PORT=8081 docker compose up -d --build`
-- 升级：替换 `docker/quizgo`（及 `quizgo-arm64`）后执行 `cd docker && docker compose up -d --build`
+- 升级：代码更新后 CI 会覆盖 Release，本地执行 `cd docker && docker compose up -d --build` 重新构建即可拿到新版本（构建有一层 `wget` 下载，不受 Docker 层缓存影响）。
+- 离线或自建下载源：`docker build --build-arg QUIZGO_URL=<你的地址> -t quizgo:local .`
 
 ## 目录结构
 
@@ -61,7 +70,8 @@ internal/
   excel/                模板生成、导入校验、导出
   web/                  go:embed 嵌入的前端产物
 frontend/               Vue3 源码（npm run build 输出到 internal/web/dist）
-docker/                 Dockerfile、compose、启动脚本、quizgo 二进制与初始数据
+docker/                 Dockerfile、compose、启动脚本（不含二进制，构建时从 Release 下载）
+.github/workflows/      CI：代码变动自动编译并覆盖 Release
 ```
 
 ## 从源码构建

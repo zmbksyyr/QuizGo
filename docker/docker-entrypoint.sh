@@ -1,11 +1,9 @@
 #!/bin/sh
 set -e
 
-mkdir -p /app/data
-
-# 首次启动时把初始数据复制到数据卷；已有数据库则保留用户数据。
-if [ ! -f "${DB_PATH:-/app/data/exam.db}" ]; then
-    cp /app/seed/exam.db "${DB_PATH:-/app/data/exam.db}"
-fi
+# 数据目录（数据卷挂载点）。首次启动由程序自己建表并写入初始题库，
+# 不再依赖仓库内预置的数据库文件；已有数据库则原样保留。
+DATA_DIR=$(dirname "${DB_PATH:-/app/data/exam.db}")
+mkdir -p "$DATA_DIR"
 
 exec /app/quizgo

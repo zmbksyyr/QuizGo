@@ -1,0 +1,110 @@
+name: build-release
+
+# 代码变动即重新编译，并把产物覆盖到固定 Release（标签 latest）。
+# 仓库里始终只有一个发布，不按版本号堆积；旧资产每次被同名覆盖。
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 连续推送时只跑最后一次，避免两个任务同时改同一个 Release
+concurrency:
+  group: build-release
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: "0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 编译 linux/amd64
+        run: |
+          mkdir -p dist
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/quizgo-linux-amd64 .
+          file dist/quizgo-linux-amd64
+
+      - name: 编译 windows/amd64
+        run: |
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/quizgo-windows-amd64.exe .
+          file dist/quizgo-windows-amd64.exe
+
+      - name: 生成校验文件
+        run: |
+          cd dist
+          sha256sum quizgo-linux-amd64 quizgo-windows-amd64.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: 生成发布说明
+        run: |
+          cat > NOTES.md <<EOF
+          ## QuizGo 最新构建
+
+          - 提交：\`${GITHUB_SHA}\`
+          - 分支：\`${GITHUB_REF_NAME}\`
+          - 构建时间：$(date -u '+%Y-%m-%d %H:%M:%S UTC')
+
+          ### 资产
+
+          | 文件 | 平台 | 用法 |
+          | --- | --- | --- |
+          | \`quizgo-linux-amd64\` | Linux x86-64 | \`chmod +x quizgo-linux-amd64 && ./quizgo-linux-amd64\` |
+          | \`quizgo-windows-amd64.exe\` | Windows x86-64 | 双击或 \`.\quizgo-windows-amd64.exe\` |
+          | \`SHA256SUMS.txt\` | 校验 | \`sha256sum -c SHA256SUMS.txt\` |
+
+          ### Docker
+
+          \`\`\`bash
+          cd docker
+          docker compose up -d --build      # 镜像构建时自动拉取本 Release 的 linux-amd64
+          \`\`\`
+
+          默认生成在可执行文件同目录的 \`data/exam.db\`，首次启动自动建表并写入初始题库。
+          EOF
+          cat NOTES.md
+
+      - name: 发布（覆盖 latest）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # 1) 除 latest 外的历史发布全部删掉，保证仓库里只有一个 Release
+          for t in $(gh release list --limit 200 --json tagName --jq '.[].tagName'); do
+            if [ "$t" != "latest" ]; then
+              echo "删除旧发布：$t"
+              gh release delete "$t" --yes --cleanup-tag
+            fi
+          done
+
+          # 2) latest 标签始终指向本次提交，发布页与最新代码一致
+          git tag -f latest
+          git push -f origin refs/tags/latest
+
+          # 3) 有则更新、无则创建
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "QuizGo 最新构建" --notes-file NOTES.md
+          else
+            gh release create latest --title "QuizGo 最新构建" --notes-file NOTES.md
+          fi
+
+          # 4) 同名资产覆盖上传
+          gh release upload latest \
+            dist/quizgo-linux-amd64 \
+            dist/quizgo-windows-amd64.exe \
+            dist/SHA256SUMS.txt \
+            --clobber
+
+          gh release view latest --json tagName,assets --jq '{tag: .tagName, assets: [.assets[].name]}'

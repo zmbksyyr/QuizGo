@@ -4,6 +4,7 @@
 /exam-system
 /exam-system-linux-amd64
 /build/
+/dist/
 
 # Go
 vendor/
@@ -18,7 +19,6 @@ frontend/dist/
 *.db
 *.db-shm
 *.db-wal
-!docker/seed/exam.db
 data/
 
 # IDE / OS

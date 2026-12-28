@@ -1,8 +1,11 @@
-# 运行镜像：直接使用同目录预编译好的 quizgo 二进制，无需编译环境。
-# 构建上下文为 docker/ 目录，按目标架构自动选择对应二进制。
+# 运行镜像：构建时从 GitHub Release（固定标签 latest）下载预编译的 linux/amd64 二进制。
+# 仓库里不再保存任何编译产物，二进制由 CI 在代码变动时自动打包发布。
+# 构建上下文为本文件所在目录：docker build -t quizgo:local .
 FROM alpine:3.21
 
-ARG TARGETARCH=amd64
+# 发布包地址：默认取固定 Release "latest" 的最新资产；
+# 离线/自建环境可用 --build-arg QUIZGO_URL=... 指向自己的下载源。
+ARG QUIZGO_URL=https://github.com/zmbksyyr/QuizGo/releases/latest/download/quizgo-linux-amd64
 
 WORKDIR /app
 ENV PORT=8080 \
@@ -10,14 +13,10 @@ ENV PORT=8080 \
     TZ=Asia/Shanghai
 
 RUN apk add --no-cache ca-certificates tzdata wget \
-    && mkdir -p /app/data /app/seed
+    && mkdir -p /app/data \
+    && wget -q -O /app/quizgo "${QUIZGO_URL}" \
+    && chmod +x /app/quizgo
 
-# 按架构选择二进制：arm64 用 quizgo-arm64，其余用 quizgo（amd64）。
-COPY quizgo quizgo-arm64 /app/
-RUN if [ "$TARGETARCH" = "arm64" ]; then mv /app/quizgo-arm64 /app/quizgo; \
-    else rm -f /app/quizgo-arm64; fi && chmod +x /app/quizgo
-
-COPY seed/exam.db /app/seed/exam.db
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 
 EXPOSE 8080

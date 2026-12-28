@@ -1,6 +1,7 @@
 services:
   quizgo:
-    # 用本目录的 Dockerfile + quizgo 二进制构建，不依赖任何远程仓库。
+    # 用本目录的 Dockerfile 构建：镜像里不含二进制，构建时从 GitHub Release 下载。
+    # 代码有改动时 CI 会自动重新打包并覆盖 Release，重新 build 即拿到最新版本。
     build:
       context: .
       dockerfile: Dockerfile
