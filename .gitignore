@@ -6,6 +6,10 @@
 /build/
 /dist/
 
+# Docker 构建上下文里本地放置的二进制（自行放进 docker/，不入库）
+docker/quizgo
+docker/quizgo-arm64
+
 # Go
 vendor/
 *.test

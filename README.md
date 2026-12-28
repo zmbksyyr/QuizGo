@@ -44,19 +44,31 @@ Gin · GORM · SQLite（WAL 模式，纯 Go 驱动无需 CGO）· Excelize · Vu
 
 ## Docker 部署（NAS 推荐）
 
-`docker/` 目录只放部署脚本（`Dockerfile`、compose、启动脚本），**不含二进制**：镜像构建时从上面那个固定 Release 地址拉取 `quizgo-linux-amd64` 打进镜像，所以本地不需要编译环境，也不需要前端构建环境。
+`docker/` 目录只放部署脚本（`Dockerfile`、compose、启动脚本），镜像构建时**直接 `COPY` 本目录下的 `quizgo`**，不联网下载、不做编译。
+
+使用前先把 64 位 Linux 版程序放到 `docker/` 并**命名为 `quizgo`**（这个文件不入库，`.gitignore` 已忽略）：
+
+```bash
+# 方式一：从 Release 下（国内直连 GitHub 较慢，可走代理或先下到本地再拷进去）
+curl -L -o docker/quizgo https://github.com/zmbksyyr/QuizGo/releases/latest/download/quizgo-linux-amd64
+
+# 方式二：在源码目录自己交叉编译
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o docker/quizgo .
+```
+
+然后：
 
 ```bash
 cd docker
 docker compose up -d --build
 ```
 
-然后访问 `http://NAS的IP:8080`。数据库在 `docker/data/exam.db`，升级或重建容器都不会丢；首次启动程序自己建表并写入初始题库。
+访问 `http://NAS的IP:8080`。数据库在 `docker/data/exam.db`，升级或重建容器都不会丢；首次启动程序自己建表并写入初始题库。
 
-- 架构：仅 `amd64`（CI 只产出 x86-64 的 Linux / Windows 版本）。
+- 架构：仅 `amd64`（`quizgo` 需为 x86-64 的 Linux 静态二进制）。
 - 端口冲突：`HOST_PORT=8081 docker compose up -d --build`
-- 升级：代码更新后 CI 会覆盖 Release，本地执行 `cd docker && docker compose up -d --build` 重新构建即可拿到新版本（构建有一层 `wget` 下载，不受 Docker 层缓存影响）。
-- 离线或自建下载源：`docker build --build-arg QUIZGO_URL=<你的地址> -t quizgo:local .`
+- 升级：换掉 `docker/quizgo` 后执行 `cd docker && docker compose up -d --build`，镜像按新文件重建，数据卷不动。
+- 不想在 NAS 上装 Go：把编译好的 `quizgo` 和 `docker/` 三个脚本一起拷过去即可，构建过程只依赖 `alpine:3.21` 基础镜像。
 
 ## 目录结构
 
@@ -70,7 +82,7 @@ internal/
   excel/                模板生成、导入校验、导出
   web/                  go:embed 嵌入的前端产物
 frontend/               Vue3 源码（npm run build 输出到 internal/web/dist）
-docker/                 Dockerfile、compose、启动脚本（不含二进制，构建时从 Release 下载）
+docker/                 Dockerfile、compose、启动脚本（本地自行放入 quizgo，不入库）
 .github/workflows/      CI：代码变动自动编译并覆盖 Release
 ```
 
