@@ -45,7 +45,7 @@ func GradeSession(db *gorm.DB, s *models.ExamSession, finalStatus string) (*mode
 			}
 			details = append(details, models.ExamAnswer{
 				QuestionID: qid, Stem: q.Stem, Category: q.Category, Difficulty: q.Difficulty,
-				Type: q.Type, UserAnswer: userAnswer, CorrectAnswer: correctAnswer,
+				Type: q.Type, Options: q.Options, UserAnswer: userAnswer, CorrectAnswer: correctAnswer,
 				Analysis: q.Analysis, IsCorrect: isCorrect,
 			})
 			if err := tx.Create(&models.AnswerLog{
@@ -65,9 +65,17 @@ func GradeSession(db *gorm.DB, s *models.ExamSession, finalStatus string) (*mode
 			score = float64(correctCount) / float64(total) * 100
 		}
 		now := time.Now()
+		// 用时取实际经过时间，而不是试卷设定的总时长（后者是倒计时上限）。
+		elapsed := int(now.Sub(s.StartedAt).Seconds())
+		if elapsed < 0 {
+			elapsed = 0
+		}
+		if elapsed > s.DurationSec {
+			elapsed = s.DurationSec
+		}
 		record = &models.ExamRecord{
 			SessionID: s.ID, TotalCount: total, CorrectCount: correctCount,
-			Score: score, DurationSec: s.DurationSec, Status: finalStatus,
+			Score: score, DurationSec: elapsed, Status: finalStatus,
 			StartedAt: s.StartedAt, SubmittedAt: now, Details: details,
 		}
 		if err := tx.Create(record).Error; err != nil {
@@ -100,16 +108,16 @@ func UpdateWrongBook(tx *gorm.DB, questionID uint, isCorrect bool) error {
 
 	if !isCorrect {
 		return tx.Model(&w).Updates(map[string]interface{}{
-			"wrong_count": gorm.Expr("wrong_count + 1"),
+			"wrong_count":   gorm.Expr("wrong_count + 1"),
 			"correct_count": 0,
-			"mastered": false,
+			"mastered":      false,
 			"last_wrong_at": time.Now(),
 		}).Error
 	}
 	newCorrect := w.CorrectCount + 1
 	return tx.Model(&w).Updates(map[string]interface{}{
 		"correct_count": newCorrect,
-		"mastered": newCorrect >= 2,
+		"mastered":      newCorrect >= 2,
 	}).Error
 }
 

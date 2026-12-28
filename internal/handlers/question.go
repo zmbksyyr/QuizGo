@@ -118,10 +118,11 @@ func (h *QuestionHandler) Update(c *gin.Context) {
 		return
 	}
 	q.ID = uint(id)
-	res := h.DB.Model(&models.Question{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"type": q.Type, "stem": q.Stem, "options": q.Options, "answer": q.Answer,
-		"analysis": q.Analysis, "difficulty": q.Difficulty, "category": q.Category,
-	})
+	// 用结构体式 Updates + Select：Options/Answer 是 serializer:json 字段，
+	// map 更新会把 []string 原样拼进 SQL（row value misused）。
+	res := h.DB.Model(&models.Question{}).Where("id = ?", id).
+		Select("type", "stem", "options", "answer", "analysis", "difficulty", "category", "updated_at").
+		Updates(&q)
 	if res.Error != nil {
 		fail(c, http.StatusInternalServerError, res.Error.Error())
 		return
@@ -130,7 +131,13 @@ func (h *QuestionHandler) Update(c *gin.Context) {
 		fail(c, http.StatusNotFound, "题目不存在")
 		return
 	}
-	created(c, q)
+	// 回读一次，保证返回的 created_at / updated_at 等字段是库内真实值。
+	var saved models.Question
+	if err := h.DB.First(&saved, uint(id)).Error; err != nil {
+		fail(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	created(c, saved)
 }
 
 // Delete DELETE /api/v1/questions/:id

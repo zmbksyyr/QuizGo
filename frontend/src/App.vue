@@ -204,7 +204,7 @@ const pAnswers = reactive({})
 const pFeedback = ref(null)
 const pCorrect = ref(0)
 const pFinished = ref(false)
-const currentPractice = computed(() => pQuestions.value[pIndex.value] || null)
+const currentPractice = computed(() => (pFinished.value ? null : pQuestions.value[pIndex.value] || null))
 
 async function startPractice() {
   try {
@@ -501,10 +501,16 @@ onUnmounted(() => { clearInterval(timer); clearTimeout(toastTimer); clearTimeout
 
         <div v-else-if="currentPractice" class="card quiz-card">
           <div class="quiz-head">
-            <span>第 {{ pIndex + 1 }} / {{ pQuestions.length }} 题</span>
-            <span class="chip">{{ labelOf(typeOptions, currentPractice.type) }}</span>
-            <span class="chip ghost">{{ currentPractice.category }}</span>
-            <span class="score-tag">已答对 {{ pCorrect }}</span>
+            <div class="quiz-meta">
+              <span>第 {{ pIndex + 1 }} / {{ pQuestions.length }} 题</span>
+              <span class="chip">{{ labelOf(typeOptions, currentPractice.type) }}</span>
+              <span class="chip ghost">{{ currentPractice.category }}</span>
+              <span class="score-tag">已答对 {{ pCorrect }}</span>
+            </div>
+            <div class="quiz-actions">
+              <button v-if="!pFeedback" class="btn primary" @click="checkPractice">提交答案</button>
+              <button v-else class="btn primary" @click="nextPractice">{{ pIndex + 1 >= pQuestions.length ? '查看本组结果' : '下一题' }}</button>
+            </div>
           </div>
           <h3 class="stem">{{ currentPractice.stem }}</h3>
           <div v-if="currentPractice.type === 'blank'" class="blank-inputs">
@@ -524,13 +530,9 @@ onUnmounted(() => { clearInterval(timer); clearTimeout(toastTimer); clearTimeout
             <p>正确答案：{{ formatAnswer(currentPractice, pFeedback.correct_answer) }}</p>
             <p v-if="pFeedback.analysis">解析：{{ pFeedback.analysis }}</p>
           </div>
-          <div class="row-actions end">
-            <button v-if="!pFeedback" class="btn primary" @click="checkPractice">提交答案</button>
-            <button v-else class="btn primary" @click="nextPractice">{{ pIndex + 1 >= pQuestions.length ? '查看结果' : '下一题' }}</button>
-          </div>
         </div>
         <div v-else-if="pFinished" class="card center">
-          <h3>练习完成</h3>
+          <h3>本组练习结果</h3>
           <p class="big-score">{{ pCorrect }} / {{ pQuestions.length }}</p>
           <p>正确率 {{ (pCorrect / pQuestions.length * 100).toFixed(1) }}%（练习不计入成绩）</p>
           <button class="btn primary" @click="pQuestions = []; pFinished = false">再练一组</button>
@@ -570,16 +572,22 @@ onUnmounted(() => { clearInterval(timer); clearTimeout(toastTimer); clearTimeout
         <div v-else-if="currentExam" class="card quiz-card">
           <div class="exam-bar">
             <div class="timer" :class="{ urgent: eRemaining < 60 }">⏱ {{ fmtTime(eRemaining) }}</div>
-            <span>第 {{ eIndex + 1 }} / {{ eQuestions.length }} 题</span>
-            <button class="btn primary" @click="submitExam(false)">交卷</button>
+            <span class="exam-pos">第 {{ eIndex + 1 }} / {{ eQuestions.length }} 题</span>
+            <div class="quiz-actions">
+              <button class="btn" :disabled="eIndex === 0" @click="eIndex--">上一题</button>
+              <button class="btn" :disabled="eIndex >= eQuestions.length - 1" @click="eIndex++">下一题</button>
+              <button class="btn primary" @click="submitExam(false)">交卷</button>
+            </div>
           </div>
           <div class="nav-grid">
             <button v-for="(q, i) in eQuestions" :key="q.id" class="nav-btn"
               :class="{ current: i === eIndex, done: answeredCount(q) > 0 }" @click="eIndex = i">{{ i + 1 }}</button>
           </div>
           <div class="quiz-head">
-            <span class="chip">{{ labelOf(typeOptions, currentExam.type) }}</span>
-            <span class="chip ghost">{{ currentExam.category }}</span>
+            <div class="quiz-meta">
+              <span class="chip">{{ labelOf(typeOptions, currentExam.type) }}</span>
+              <span class="chip ghost">{{ currentExam.category }}</span>
+            </div>
           </div>
           <h3 class="stem">{{ currentExam.stem }}</h3>
           <div v-if="currentExam.type === 'blank'" class="blank-inputs">
@@ -593,10 +601,6 @@ onUnmounted(() => { clearInterval(timer); clearTimeout(toastTimer); clearTimeout
               @click="chooseExam(currentExam, currentExam.type === 'judge' ? opt : letters[i])">
               <span class="opt-key">{{ currentExam.type === 'judge' ? (i === 0 ? '✓' : '✗') : letters[i] }}</span>{{ opt }}
             </button>
-          </div>
-          <div class="row-actions end">
-            <button class="btn" :disabled="eIndex === 0" @click="eIndex--">上一题</button>
-            <button class="btn" :disabled="eIndex >= eQuestions.length - 1" @click="eIndex++">下一题</button>
           </div>
         </div>
       </section>

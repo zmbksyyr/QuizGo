@@ -12,19 +12,19 @@ const (
 // ExamSession 是一次模拟考试的会话。QuestionIDs 与 Answers 由 GORM JSON serializer 存储。
 // Answers 的 key 是题目 ID 的字符串形式。
 type ExamSession struct {
-	ID           uint                 `json:"id" gorm:"primaryKey"`
-	QuestionIDs  []uint               `json:"question_ids" gorm:"serializer:json"`
-	Answers      map[string][]string  `json:"-" gorm:"serializer:json"`
-	DurationSec  int                  `json:"duration_sec"`
-	StartedAt    time.Time            `json:"started_at"`
-	Deadline     time.Time            `json:"deadline"`
-	Status       string               `json:"status" gorm:"size:16;index"`
-	Score        float64              `json:"score"`
-	CorrectCount int                  `json:"correct_count"`
-	TotalCount   int                  `json:"total_count"`
-	SubmittedAt  *time.Time           `json:"submitted_at"`
-	CreatedAt    time.Time            `json:"created_at"`
-	UpdatedAt    time.Time            `json:"updated_at"`
+	ID           uint                `json:"id" gorm:"primaryKey"`
+	QuestionIDs  []uint              `json:"question_ids" gorm:"serializer:json"`
+	Answers      map[string][]string `json:"-" gorm:"serializer:json"`
+	DurationSec  int                 `json:"duration_sec"`
+	StartedAt    time.Time           `json:"started_at"`
+	Deadline     time.Time           `json:"deadline"`
+	Status       string              `json:"status" gorm:"size:16;index"`
+	Score        float64             `json:"score"`
+	CorrectCount int                 `json:"correct_count"`
+	TotalCount   int                 `json:"total_count"`
+	SubmittedAt  *time.Time          `json:"submitted_at"`
+	CreatedAt    time.Time           `json:"created_at"`
+	UpdatedAt    time.Time           `json:"updated_at"`
 }
 
 // ExamRecord 是一次已结束考试的成绩记录。
@@ -51,6 +51,7 @@ type ExamAnswer struct {
 	Category      string    `json:"category" gorm:"size:64"`
 	Difficulty    string    `json:"difficulty" gorm:"size:16"`
 	Type          string    `json:"type" gorm:"size:16"`
+	Options       []string  `json:"options" gorm:"serializer:json"`
 	UserAnswer    []string  `json:"user_answer" gorm:"serializer:json"`
 	CorrectAnswer []string  `json:"correct_answer" gorm:"serializer:json"`
 	Analysis      string    `json:"analysis" gorm:"type:text"`

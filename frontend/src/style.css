@@ -136,8 +136,11 @@ textarea.input { resize: vertical; }
 .pager-right label { display: inline-flex; align-items: center; gap: 6px; }
 .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px; border-radius: 10px; margin: 10px 0; font-size: 13px; }
 
-.quiz-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-.score-tag { margin-left: auto; color: var(--ok); font-weight: 600; font-size: 13px; }
+.quiz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.quiz-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.quiz-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.quiz-actions .btn { white-space: nowrap; }
+.score-tag { color: var(--ok); font-weight: 600; font-size: 13px; }
 .stem { font-size: 18px; line-height: 1.7; margin: 8px 0 18px; overflow-wrap: anywhere; }
 .options { display: grid; gap: 10px; }
 .option-btn {
@@ -159,7 +162,9 @@ textarea.input { resize: vertical; }
 .center { text-align: center; }
 .big-score { font-size: 40px; font-weight: 800; color: var(--primary); margin: 10px 0; }
 
-.exam-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.exam-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.exam-pos { color: var(--muted); font-size: 13px; }
+.exam-bar .quiz-actions { margin-left: auto; }
 .timer { font-size: 20px; font-weight: 800; color: var(--primary); }
 .timer.urgent { color: var(--bad); }
 .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-bottom: 16px; }
@@ -203,4 +208,10 @@ textarea.input { resize: vertical; }
   }
   .bottom-nav button.active { color: var(--primary); font-weight: 700; }
   .bottom-nav span { font-size: 18px; }
+  .quiz-actions .btn { padding: 0 14px; min-height: 40px; font-size: 13px; }
+}
+
+@media (max-width: 420px) {
+  .quiz-head { flex-wrap: wrap; }
+  .quiz-actions { width: 100%; justify-content: flex-end; }
 }
