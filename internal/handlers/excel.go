@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"exam-system/internal/excel"
@@ -57,11 +58,60 @@ func (h *ExcelHandler) Import(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "没有可导入的题目")
 		return
 	}
-	if err := h.DB.CreateInBatches(questions, 100).Error; err != nil {
+	// 题库是长期积累的，同一份 Excel 重复导入不应把题量翻倍：按「题型+题干」去重。
+	seen, err := h.existingKeys(questions)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取已有题目失败: "+err.Error())
+		return
+	}
+	fresh := make([]models.Question, 0, len(questions))
+	skipped := 0
+	for _, q := range questions {
+		key := questionKey(q.Type, q.Stem)
+		if seen[key] {
+			skipped++
+			continue
+		}
+		seen[key] = true // 同一文件内的重复行也只保留一条
+		fresh = append(fresh, q)
+	}
+	if len(fresh) == 0 {
+		ok(c, gin.H{"imported": 0, "skipped": skipped})
+		return
+	}
+	if err := h.DB.CreateInBatches(fresh, 100).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "批量入库失败: "+err.Error())
 		return
 	}
-	ok(c, gin.H{"imported": len(questions)})
+	ok(c, gin.H{"imported": len(fresh), "skipped": skipped})
+}
+
+func questionKey(typ, stem string) string {
+	return typ + "\x00" + strings.TrimSpace(stem)
+}
+
+// existingKeys 分批查询已存在的「题型+题干」，避免 SQLite 变量数上限。
+func (h *ExcelHandler) existingKeys(questions []models.Question) (map[string]bool, error) {
+	seen := make(map[string]bool, len(questions))
+	const chunk = 400
+	for start := 0; start < len(questions); start += chunk {
+		end := start + chunk
+		if end > len(questions) {
+			end = len(questions)
+		}
+		batch := make([]string, 0, end-start)
+		for _, q := range questions[start:end] {
+			batch = append(batch, q.Stem)
+		}
+		var rows []models.Question
+		if err := h.DB.Select("type", "stem").Where("stem IN ?", batch).Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, q := range rows {
+			seen[questionKey(q.Type, q.Stem)] = true
+		}
+	}
+	return seen, nil
 }
 
 // Export GET /api/v1/excel/export

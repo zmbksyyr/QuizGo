@@ -92,6 +92,11 @@ const qPage = ref(1)
 const qPageSize = ref(20)
 const qLoading = ref(false)
 const jumpPage = ref(1)
+// 窄屏默认收起筛选，避免四个控件占满首屏；桌面端始终展开。
+const filterOpen = ref(false)
+const activeFilterCount = computed(() =>
+  [qFilters.type, qFilters.difficulty, qFilters.category].filter(Boolean).length + (keywordInput.value.trim() ? 1 : 0),
+)
 const qPages = computed(() => Math.max(1, Math.ceil(qTotal.value / qPageSize.value)))
 let searchTimer = null
 
@@ -190,7 +195,10 @@ async function importExcel(e) {
       importErrors.value = body.errors || []
       throw new Error(body.message || '导入失败')
     }
-    notify(`成功导入 ${body.data.imported} 道题`)
+    const added = body.data.imported
+    const skipped = body.data.skipped || 0
+    if (added === 0) notify(`没有新增题目（${skipped} 条与题库重复，已跳过）`, 'info')
+    else notify(skipped ? `导入 ${added} 道题，跳过 ${skipped} 道重复题` : `成功导入 ${added} 道题`)
     await Promise.all([loadQuestions(), loadMeta(), loadOverview()])
   } catch (err) { notify(err.message, 'error') }
   e.target.value = ''
@@ -214,7 +222,7 @@ async function startPractice() {
     const data = await api('/practice/questions?' + params)
     pQuestions.value = data.items || []
     if (!pQuestions.value.length) { notify('没有符合条件的题目', 'error'); return }
-    pQuestions.value.forEach((q) => { pAnswers[q.id] = Array(blankCount(q.stem)).fill('') })
+    pQuestions.value.forEach((q) => { pAnswers[q.id] = q.type === 'blank' ? Array(blankCount(q.stem)).fill('') : [] })
     pIndex.value = 0
     pFeedback.value = null
     pCorrect.value = 0
@@ -269,7 +277,8 @@ async function startExam() {
     eSession.value = data.session
     eQuestions.value = data.questions || []
     eQuestions.value.forEach((q) => {
-      eAnswers[q.id] = Array(blankCount(q.stem)).fill('')
+      // 只有填空题需要按空位预置答案，其余题型从空数组开始，否则会多出一个空答案。
+      eAnswers[q.id] = q.type === 'blank' ? Array(blankCount(q.stem)).fill('') : []
     })
     eRemaining.value = data.remaining_sec
     eIndex.value = 0
@@ -434,8 +443,13 @@ onUnmounted(() => { clearInterval(timer); clearTimeout(toastTimer); clearTimeout
       <section v-else-if="activeTab === 'bank'" class="page">
         <div class="page-head"><h2>题库管理</h2><p>支持单选、多选、判断、填空四种题型</p></div>
         <div class="card">
-          <div class="filter-grid">
+          <div class="filter-bar">
             <input v-model="keywordInput" class="input" placeholder="搜索题干或分类（自动防抖）" />
+            <button class="btn small filter-toggle" :class="{ active: filterOpen || activeFilterCount > 0 }" @click="filterOpen = !filterOpen">
+              {{ filterOpen ? '收起筛选' : '筛选' }}<span v-if="activeFilterCount" class="filter-badge">{{ activeFilterCount }}</span>
+            </button>
+          </div>
+          <div class="filter-grid collapsible" :class="{ open: filterOpen }">
             <select v-model="qFilters.type" class="input"><option value="">全部题型</option><option v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</option></select>
             <select v-model="qFilters.difficulty" class="input"><option value="">全部难度</option><option v-for="d in diffOptions" :key="d.value" :value="d.value">{{ d.label }}</option></select>
             <select v-model="qFilters.category" class="input"><option value="">全部分类</option><option v-for="c in categories" :key="c.value" :value="c.value">{{ c.value }}</option></select>
