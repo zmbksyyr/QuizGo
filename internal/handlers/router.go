@@ -127,14 +127,15 @@ func (g *gzipResponseWriter) begin() {
 	}
 	g.use = true
 	g.Header().Set("Content-Encoding", "gzip")
+	// 压缩后长度必然改变：必须在响应头下发前清掉 handler 已写入的 Content-Length
+	// （如 gin 的 c.Data 会先按未压缩长度设置它）。若只在 WriteHeader 里清，
+	// c.Data 这类直接 Write 的路径不会经过本包装器的 WriteHeader，长度会残留，
+	// 导致声明值与实际字节数不符；经 HTTP/2 中继时会被对端判定为协议错误。
+	g.Header().Del("Content-Length")
 }
 
 func (g *gzipResponseWriter) WriteHeader(code int) {
 	g.begin()
-	if g.use {
-		// 压缩后长度改变，去掉 handler 可能已写入的 Content-Length。
-		g.Header().Del("Content-Length")
-	}
 	g.ResponseWriter.WriteHeader(code)
 }
 
@@ -143,6 +144,9 @@ func (g *gzipResponseWriter) Write(b []byte) (int, error) {
 	if !g.use {
 		return g.ResponseWriter.Write(b)
 	}
+	// handler 可能在 WriteHeader 之后、Write 之前才设置 Content-Length
+	// （如 gin 的 render.Data 先 Status 再按未压缩长度写入），这里再清一次。
+	g.Header().Del("Content-Length")
 	return g.gz.Write(b)
 }
 
@@ -151,6 +155,7 @@ func (g *gzipResponseWriter) WriteString(s string) (int, error) {
 	if !g.use {
 		return g.ResponseWriter.WriteString(s)
 	}
+	g.Header().Del("Content-Length")
 	return g.gz.Write([]byte(s))
 }
 
@@ -159,6 +164,7 @@ func (g *gzipResponseWriter) Flush() {
 		g.ResponseWriter.Flush()
 		return
 	}
+	g.Header().Del("Content-Length")
 	_ = g.gz.Flush()
 	g.ResponseWriter.Flush()
 }
